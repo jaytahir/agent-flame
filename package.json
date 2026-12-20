@@ -1,0 +1,22 @@
+{
+  "name": "@jaytahir/agent-flame",
+  "version": "0.1.0",
+  "description": "A faceless SVG activity indicator for AI agents",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:jaytahir/agent-flame",
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "files": [
+    "index.mjs",
+    "motion.mjs",
+    "index.d.mts"
+  ],
+  "scripts": {
+    "test": "node --test flame.test.mjs"
+  }
+}

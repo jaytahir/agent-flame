@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Flame</title>
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#242321,#f7f6f3); --paper: light-dark(#fbfaf7,#171715);
+    --line: light-dark(#dedcd7,#393835); --dim: light-dark(#66655e,#b7b5ad); }
+  * { box-sizing:border-box }
+  body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--paper); color:var(--ink) }
+  main { width:min(640px,92%); margin:auto; min-height:100svh; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:24px 0; gap:24px }
+  header,footer { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center }
+  h1 { font-size:19px; margin:0; font-weight:600; letter-spacing:-.04em }
+  h2 { font-size:clamp(28px,5vw,40px); line-height:1.15; letter-spacing:-.05em; margin:0; font-weight:550 }
+  #fire { width:clamp(106px,22vh,185px); aspect-ratio:1; margin-top:3vh }
+  section { text-align:center; min-height:114px }
+  p { margin:9px 0 0; color:var(--dim); text-wrap:balance }
+  #states { width:100%; display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
+  button { font:inherit; border-radius:12px; border:1px solid var(--line); background:transparent; color:inherit;
+    min-height:46px; cursor:pointer; padding:6px 12px; font-size:14px }
+  button:hover { border-color:var(--dim) }
+  button[aria-pressed=true] { color:var(--paper); background:var(--ink) }
+  button:focus-visible { outline:2px solid #3086ea; outline-offset:2px }
+  a { color:var(--dim); font-size:14px; text-underline-offset:4px }
+  @media(max-width:475px) { #states { grid-template-columns:repeat(2,1fr) } }
+</style>
+<main>
+  <header><h1>Agent Flame</h1><button id="theme">Switch theme</button></header>
+  <div id="fire"></div>
+  <section aria-live="polite" aria-atomic="true"><h2>Idle</h2><p>The assistant is nearby.</p></section>
+  <div id="states" role="group" aria-label="Agent state"></div>
+  <footer><a href="https://github.com/jaytahir/agent-flame">View on GitHub</a><button id="play">Play a request</button></footer>
+</main>
+<script type="module">
+  import {mountFlame, states} from "./index.mjs";
+  const flame = mountFlame(document.querySelector("#fire"));
+  const hints = {
+    idle:"The assistant is nearby.", ready:"The conversation is open.",
+    typing:"You’re writing a request.", thinking:"The assistant is preparing a reply.",
+    approval:"The assistant needs your permission to continue.", acting:"The approved action is running.",
+    success:"Your request is complete.", error:"The request failed. You can try again."
+  };
+  const controls = document.querySelector("#states");
+  const play = document.querySelector("#play");
+  let timer;
+  function stop() {
+    clearTimeout(timer);
+    timer = undefined;
+    play.textContent = "Play a request";
+  }
+  function show(state) {
+    flame.setState(state);
+    for (const button of controls.children) {
+      const selected = state === button.value;
+      button.setAttribute("aria-pressed", selected);
+      if (selected) document.querySelector("h2").textContent = button.textContent;
+    }
+    document.querySelector("p").textContent = hints[state];
+  }
+  for (const state of states) {
+    const button = document.createElement("button");
+    button.value = state;
+    button.textContent = state[0].toUpperCase() + state.slice(1);
+    button.onclick = () => { stop(); show(state); };
+    controls.append(button);
+  }
+  play.onclick = () => {
+    if (timer) return stop();
+    const sequence = ["ready","typing","thinking","approval","acting","success","idle"];
+    play.textContent = "Stop demo";
+    function next() {
+      show(sequence.shift());
+      if (!sequence.length) return stop();
+      timer = setTimeout(next, 1850);
+    }
+    next();
+  };
+  const theme = document.querySelector("#theme");
+  theme.onclick = () => {
+    const root = document.documentElement;
+    const dark = root.style.colorScheme ? root.style.colorScheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.style.colorScheme = dark ? "light" : "dark";
+  };
+  show("idle");
+</script>
+</html>
