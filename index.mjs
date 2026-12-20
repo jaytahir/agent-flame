@@ -20,11 +20,10 @@ export function mountFlame(host, initial = "idle") {
   let current = profiles[initial], from = current, state = initial;
   let visible = true, disposed = false, previous, phase = 0, raf = 0;
   let changed = -Infinity, startBurst = 0, burst = 0;
-  let frame, draw, size = 0, limit = 256, costly = 0;
+  let frame, draw, size = 0, limit = 180, costly = 0, budget = 5;
 
-  function resize() {
+  function resize(width = host.clientWidth) {
     // Give small icons a supersampled silhouette even on standard displays.
-    const width = host.clientWidth;
     const next = width ? Math.min(limit, Math.ceil(width*Math.max(2,window.devicePixelRatio || 1))) : 0;
     if (next === size) return;
     size = next;
@@ -35,32 +34,36 @@ export function mountFlame(host, initial = "idle") {
   }
 
   function paint(elapsed = 0) {
-    draw(frame.data, current, phase, burst, elapsed ? Math.exp(-elapsed/21) : 0);
+    draw(frame.data, current, phase, burst, elapsed ? Math.exp(-elapsed/44) : 0);
     ctx.putImageData(frame, 0, 0);
   }
 
   function tick(now) {
     if (disposed || !visible || document.hidden || !size || reduced.matches) return;
+    // Paint on each display refresh. A fixed interval gate skips frames on
+    // 90/120 Hz panels and amplifies small timing variations on 60 Hz panels.
     const elapsed = previous === undefined ? 0 : now - previous;
-    if (elapsed >= 14 || previous === undefined) {
-      phase += Math.min(elapsed, 50) * .001 * current[2];
+    if (elapsed > 0 || previous === undefined) {
       previous = now;
-      const age = Math.max(0, now - changed);
-      const progress = Math.min(1, age/425);
+      // Bound the distance travelled after a stall, including during a lift.
+      if (size > limit) resize(size);
+      const dt = Math.min(elapsed, 34);
+      phase += dt * .001 * current[2];
+      const progress = Math.max(0, Math.min(1, (now - changed)/540));
       const blend = progress*progress*(3-2*progress);
       current = progress === 1 ? profiles[state] :
         from.map((v,i) => v + (profiles[state][i]-v)*blend);
       const lift = state === "ready" || state === "success" || state === "acting";
-      burst = startBurst*(1-blend) + (lift ? Math.sin(Math.PI*progress) : 0);
+      burst = startBurst*(1-blend) + (lift ? Math.sin(Math.PI*blend) : 0);
       const begin = performance.now();
-      paint(elapsed);
-      // Trade resolution for frame time on slower devices.
-      if (size > 64 && performance.now()-begin > 5) {
-        if (++costly >= 6) {
-          limit = Math.max(64, Math.floor(size*.78));
+      paint(dt);
+      // Reduce resolution only after sustained pressure. Defer the resize
+      // until the next paint so an expensive frame never draws twice.
+      if (elapsed >= 6) budget = Math.min(budget, .43*elapsed);
+      if (size > 64 && performance.now()-begin > budget) {
+        if (++costly >= 5) {
+          limit = Math.max(64, Math.floor(size*.83));
           costly = 0;
-          resize();
-          paint();
         }
       } else costly = Math.max(0, costly-1);
     }
@@ -87,7 +90,11 @@ export function mountFlame(host, initial = "idle") {
         sync();
       }
     });
-  const dimensions = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
+  const dimensions = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+    const before = size;
+    resize();
+    if (size !== before) sync();
+  });
   intersection?.observe(host);
   dimensions?.observe(host);
   reduced.addEventListener("change", sync);

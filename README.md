@@ -6,7 +6,7 @@ A small, faceless way to show what an AI assistant is doing. The flame holds its
 
 ## Try it
 
-Clone this repository. From its directory, run `python3 -m http.server 8000 --bind 127.0.0.1` and open [the demo](http://127.0.0.1:8000/demo.html). Choose a state or play through a sample request. The demo is local and uses no API keys.
+Clone this repository. From its directory, run `python3 -m http.server 8000 --bind 127.0.0.1` and open [the demo](http://127.0.0.1:8000/demo.html). Select any of the eight thumbnails, use the left and right arrow keys, or choose **Play all**. Switch between light and dark backgrounds and try **46 px** to see the icon at its intended size. The demo is local and uses no API keys.
 
 ## Add it to a page
 
@@ -53,7 +53,7 @@ The canvas is decorative. Always provide a visible label for important status up
 
 Each pixel collects light from 16 depth samples in a moving 3D volume. A shared field of turbulent noise rises through three plumes of fuel. Thin folds glow orange, overlapping folds build toward white, and a short exposure smooths out fast details. This is a small procedural renderer designed for icons. It models the appearance of fire without solving combustion chemistry.
 
-The renderer aims for 60 frames per second on a 60 Hz display. It reuses buffers and scales down the internal resolution if drawing becomes expensive. Its first priority is keeping motion continuous when the state changes.
+The renderer follows the display refresh rate. A short temporal filter smooths fine edges. It reuses buffers and scales down the internal resolution if drawing becomes expensive. Transitions keep the same flow across state changes, even when interrupted.
 
 The shape draws on [NASA’s observations of buoyancy](https://www.nasa.gov/image-article/candle-flame-1g-vs-microgravity/). The palette draws on [the chemistry of blue and yellow flame regions](https://inchemistry.acs.org/atomic-news/shining-light-on-candles.html). Color also depends on fuel and oxygen. The colors here communicate activity and carry no temperature units.
 

@@ -34,12 +34,13 @@ test("hidden and reduced motion states stop rendering, transitions settle and di
   const media = Object.assign(new EventTarget(), {matches:true});
   const doc = Object.assign(new EventTarget(), {hidden:false});
   const frames = new Map();
+  let paints = 0;
   let id = 0, shown, observer, disconnected = false;
   const canvas = {
     style:{}, setAttribute(name, value){ this[name]=value; },
     getContext(){ return {
       createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},
-      putImageData({data}){shown = data.slice();}
+      putImageData({data}){paints++; shown = data.slice();}
     }; },
     remove(){this.removed=true;}
   };
@@ -76,11 +77,16 @@ test("hidden and reduced motion states stop rendering, transitions settle and di
     frames.delete(key);
     fn(now);
   };
+  const start = performance.now();
+  const baseline = paints;
+  // Each high-refresh frame should paint exactly once, even during a resize.
+  for (let i=1;i<=8;i++) advance(start + i*1000/120);
+  assert.equal(paints - baseline,8);
   flame.setState("thinking");
-  advance(performance.now()+80);
+  advance(start+80);
   flame.setState("acting");
   flame.setState("success");
-  advance(performance.now()+680);
+  advance(start+680);
   assert.notDeepEqual(shown,render("approval"));
   observer([{isIntersecting:false}]);
   assert.equal(frames.size,0);
@@ -110,4 +116,23 @@ test("without a canvas the host keeps its static fallback", t => {
   flame.setState("success");
   assert.throws(()=>flame.setState("bad"), RangeError);
   flame.destroy();
+});
+
+test("idle wisps move continuously without sharp opacity jumps", () => {
+  const frame = new Uint8ClampedArray(n*n*4);
+  const draw = createRenderer(n);
+  const previous = frame.slice();
+  const changes = [];
+  for (let i=0; i<144; i++) {
+    draw(frame, profiles.idle, i*profiles.idle[2]/60, 0, i ? Math.exp(-1000/60/44) : 0);
+    if (i) {
+      let change = 0;
+      for (let j=3; j<frame.length; j+=4) change += Math.abs(frame[j]-previous[j]);
+      changes.push(change/(n*n));
+    }
+    previous.set(frame);
+  }
+  const sorted = changes.sort((a,b)=>a-b);
+  assert.ok(sorted[0] > .1, "motion is continuous");
+  assert.ok(sorted[Math.floor(sorted.length*.95)] < 1.6, "95th percentile opacity step");
 });

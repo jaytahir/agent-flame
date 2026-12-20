@@ -3,8 +3,8 @@ export const profiles = {
   idle:     [.97, 1.00, .86, 1.00, 1.00, .45, 0, 0],
   ready:    [1.04, .95, 1.04, .93, 1.12, .60, 0, 0],
   typing:   [1.00, .97, 1.20, 1.20, 1.10, .72, 0, 0],
-  thinking: [1.02, .78, 1.30, .75, 1.06, .28, 1, 0],
-  acting:   [1.05, 1.06, 1.65, 1.16, 1.32, 1, 1, 0],
+  thinking: [1.02, .78, 1.18, .75, 1.06, .28, 1, 0],
+  acting:   [1.05, 1.06, 1.38, 1.12, 1.32, 1, 1, 0],
   approval: [.82, .94, .54, .72, .94, .06, 0, -.28],
   success:  [1.03, 1.06, 1.12, .95, 1.38, 1, 0, -.48],
   error:    [.67, 1.00, .58, 1.12, .75, .15, 0, .78],
@@ -25,7 +25,7 @@ function turbulence() {
     const nz = min(depth, n / 2);
     const cells = Float32Array.from({length:n*n*nz}, () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return (seed / 2147483648 - 1) * (4/n) ** .83;
+      return (seed / 2147483648 - 1) * (4/n) ** .95;
     });
     const smooth = f => f*f*(3-2*f);
     for (let k = 0; k < depth; k++) {
@@ -81,16 +81,16 @@ export function createRenderer(size) {
     const scale = min(1.06, height + burst*.07);
     const dx = 1/(size*width);
     const x0 = (.5-size/2)*dx;
-    const flow = t * 46;
-    const sway = .048*sin(3.4*t) + .027*cos(5.3*t);
+    const flow = t * 34;
+    const sway = .048*sin(2.7*t) + .027*cos(4.1*t);
     for (let j = 0; j < size; j++) {
       const y = (.956-(j+.5)/size)/scale;
       const flare = clamp(y*4.2);
-      const bend = draft*y*(.098*sin(9*y-3.7*t)+sway);
+      const bend = draft*y*(.098*sin(9*y-3*t)+sway);
       const base = clamp(y*5);
       const radius = .352 * Math.sqrt(max(0,base*(2-base))) * (1.08-y*1.19);
       const falloff = clamp((.915-y)*5) * clamp(y*18);
-      const amp = draft * (.009+.114*flare)*clamp((1-y)*3.1);
+      const amp = draft * (.009+.101*flare)*clamp((1-y)*3.1);
       row.fill(0);
       if (falloff > 0) {
         // Integrate emissive shells along the viewing ray. The flanking
@@ -99,12 +99,12 @@ export function createRenderer(size) {
           const z = (k+.5-depth/2)*.043;
           const center = bend + .026*sin(z*8+6*y-3*t)*flare;
           const u = 72 + 9*sin(t*1.7+y*4+z*3) + t*7;
-          const v = y*84-flow+6*sin(y*8-4*t+z*5);
+          const v = y*84-flow+5*sin(y*8-3.2*t+z*5);
           const fy = v-floor(v);
           const ia = k*16384 + (floor(v)&127)*128;
           const ib = k*16384 + ((floor(v)+1)&127)*128;
-          const side = .163 + .024*sin(10*y-4*t+z*4)+.083*flare-.115*y;
-          const swirl = .036*sin(13*y-5*t-2*z)*flare;
+          const side = .163 + .024*sin(10*y-3.3*t+z*4)+.083*flare-.115*y;
+          const swirl = .036*sin(13*y-4*t-2*z)*flare;
           const left = .113 - y*.196 - (z+.09)*(z+.09)*5.3 - .24*(1-base)**2;
           const right = .11 - y*.211 - (z-.09)*(z-.09)*5.3 - .24*(1-base)**2;
           const rr = radius - z*z/(radius+.028)*.72;
@@ -118,14 +118,15 @@ export function createRenderer(size) {
             const flank = max(left-Math.abs(x+side-swirl), right-Math.abs(x-side-swirl));
             const d = max(rr-Math.abs(off)*(1.02+y*.69), flank) + f*amp;
             if (d < -.055) continue;
-            const skin = max(0,1-Math.abs(d-.01)*26);
+            const shell = (d-.01)*35;
+            const skin = max(0,1-shell*shell);
             const core = clamp((d+.012)*11);
-            const emission = .57*skin*skin + core*(.205+d*1.3) + .036*clamp(1+d*18);
+            const emission = .4*skin*skin + core*(.205+d*1.3) + .036*clamp(1+d*18);
             row[i] += emission;
           }
         }
       }
-      const factor = falloff * power * (1.05-.51*y) * (.26+.02*sin(7*t-9*y)+burst*.055);
+      const factor = falloff * power * (1.05-.51*y) * (.26+.016*sin(5.6*t-9*y)+burst*.055);
       const edge = clamp(min(j,size-1-j)*20/size);
       for (let i=0; i<size; i++) {
         const x = x0+i*dx;

@@ -2,95 +2,182 @@
 <html lang="en" style="color-scheme:dark">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Flame</title>
+<title>Agent Flame · Motion gallery</title>
 <style>
-  :root { color-scheme: light dark; --ink: light-dark(#242321,#f7f6f3); --paper: light-dark(#fbfaf7,#101012);
-    --line: light-dark(#dedcd7,#393835); --dim: light-dark(#66655e,#b7b5ad); }
+  :root { color-scheme:light dark; --paper:light-dark(#f6f6f7,#0c0c0e); --ink:light-dark(#1a1a1e,#faf9f7);
+    --dim:light-dark(#66666d,#aaa9b1); --edge:light-dark(#0001,#fff1); --tile:light-dark(#fff,#18181b);
+    --tint:#ff7b35; --accent:light-dark(color-mix(in srgb,var(--tint),black 34%),color-mix(in srgb,var(--tint),white 20%)) }
   * { box-sizing:border-box }
-  body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--paper); color:var(--ink) }
-  main { width:min(640px,92%); margin:auto; min-height:100svh; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; padding:24px 0; gap:18px }
-  header,footer { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center }
-  h1 { font-size:19px; margin:0; font-weight:600; letter-spacing:-.04em }
-  h2 { font-size:clamp(28px,5vw,40px); line-height:1.15; letter-spacing:-.05em; margin:0; font-weight:550 }
+  body { margin:0; font:1rem/1.45 system-ui,sans-serif; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased }
+  main { max-width:1080px; min-height:100svh; margin:auto; padding:clamp(14px,4svh,40px) clamp(14px,4vw,44px);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:clamp(14px,3svh,36px) }
+  header,footer,.tools,button,a { display:flex; align-items:center }
+  header,footer { width:100%; justify-content:space-between }
+  h1 { font-size:1.15rem; margin:0; font-weight:620; letter-spacing:-.04em }
+  h2 { font-size:clamp(2rem,5svh,3.25rem); line-height:1.08; letter-spacing:-.055em; margin:0; font-weight:540 }
+  p { margin:10px 0 0; color:var(--dim); text-wrap:balance }
+  .tools { gap:8px }
+  button,a { -webkit-tap-highlight-color:transparent; touch-action:manipulation; color:inherit; gap:9px;
+    font:inherit; font-size:.875rem; font-weight:500; justify-content:center; cursor:pointer }
+  button { border-radius:100px; border:1px solid var(--edge); background:var(--tile); min-height:44px; padding:0 16px }
+  #theme { width:44px; padding:0 }
+  svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linecap:round; stroke-linejoin:round }
+  section { text-align:center; min-height:0 }
+  .stage { width:clamp(140px,min(40svh,68vw),365px); aspect-ratio:1; display:grid; place-items:center;
+    margin:0 auto clamp(16px,3svh,32px); position:relative; isolation:isolate }
+  .stage::before { content:""; position:absolute; inset:-20% -20% -10%; z-index:-1; border-radius:50%;
+    background:radial-gradient(ellipse 49% 32% at 50% 66%,currentColor,transparent 100%); color:var(--tint); opacity:.15 }
   #fire { width:100%; height:100% }
-  .stage { width:clamp(136px,32svh,270px); aspect-ratio:1; display:grid; place-items:center }
   #fire.icon { width:46px; height:46px }
-  .options { display:flex; gap:6px }
-  .options button { font-size:13px; border-radius:24px; min-height:42px }
-  section { text-align:center; min-height:86px }
-  p { margin:9px 0 0; color:var(--dim); text-wrap:balance }
-  #states { width:100%; display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
-  button { font:inherit; border-radius:12px; border:1px solid var(--line); background:transparent; color:inherit;
-    min-height:46px; cursor:pointer; padding:6px 12px; font-size:14px }
-  button:hover { border-color:var(--dim) }
-  button[aria-pressed=true] { color:var(--paper); background:var(--ink) }
-  button:focus-visible { outline:2px solid #3086ea; outline-offset:2px }
-  a { color:var(--dim); font-size:14px; text-underline-offset:4px }
-  @media(max-width:475px) { #states { grid-template-columns:repeat(2,1fr) } }
+  .stage:has(.icon)::before { opacity:.03 }
+  #gallery { width:100% }
+  #states { display:grid; grid-template-columns:repeat(8,1fr); gap:clamp(6px,1vw,12px) }
+  #states button { flex-direction:column; gap:6px; padding:12px 0 15px; border-radius:18px; color:var(--dim);
+    letter-spacing:-.015em; font-size:.875rem; min-width:0 }
+  #states canvas { width:min(80%,72px); height:auto; aspect-ratio:1; pointer-events:none }
+  button[aria-pressed=true] { background:color-mix(in srgb,var(--tile),var(--tint) 9%); border-color:var(--accent) }
+  #states button[aria-pressed=true] { color:var(--ink); box-shadow:inset 0 0 0 .5px var(--accent) }
+  footer { margin-top:clamp(16px,3svh,28px) }
+  a { color:var(--dim); text-decoration:none; min-height:44px }
+  #play { background:var(--ink); color:var(--paper); border:none; min-width:122px }
+  #play svg { width:14px; height:14px; fill:currentColor; stroke:none }
+  :focus-visible { outline:2px solid #499cf9; outline-offset:3px }
+  @media (hover:hover) { button:hover { border-color:var(--dim) } a:hover,#states button:hover { color:var(--ink) } }
+  @media (prefers-reduced-motion:no-preference) {
+    button,canvas { transition:transform .18s ease-out,border-color .2s,background .2s,color .2s }
+    .stage::before { transition:color .55s,opacity .3s }
+    button:active { transform:scale(.965) }
+    @media (hover:hover) { #states button:hover canvas { transform:translateY(-2px) scale(1.07) } }
+  }
+  @media (max-width:780px) {
+    main { max-width:560px; gap:16px; padding-block:clamp(12px,2.5svh,24px) }
+    #states { grid-template-columns:repeat(4,1fr); gap:8px }
+    #states button { padding:7px 0 10px; gap:3px; border-radius:14px }
+    #states canvas { width:min(75%,8svh,66px) }
+    .stage { width:min(34svh,63vw); margin-bottom:16px }
+    section { width:100% }
+    p { min-height:2.9em; margin-top:7px }
+    footer { margin-top:14px }
+  }
+  @media (max-width:365px) { #states button { font-size:.8125rem } #states { gap:4px } }
+  @media (max-height:500px) and (min-width:580px) {
+    main { display:grid; max-width:900px; grid-template-columns:2fr 3fr; gap:10px 22px; padding-block:10px }
+    header { grid-column:1/-1 }
+    .stage { width:34svh; margin-bottom:8px }
+    h2 { font-size:1.6rem }
+    #states { grid-template-columns:repeat(4,1fr) }
+    #states button { padding:6px 0; gap:2px }
+    #states canvas { width:12svh }
+    footer { margin-top:10px }
+  }
 </style>
 <main>
-  <header><h1>Agent Flame</h1><div class="options"><button id="size" aria-pressed="false">46 px</button><button id="theme">Light</button></div></header>
-  <div class="stage"><div id="fire"></div></div>
-  <section aria-live="polite" aria-atomic="true"><h2>Idle</h2><p>The assistant is nearby.</p></section>
-  <div id="states" role="group" aria-label="Agent state"></div>
-  <footer><a href="https://github.com/jaytahir/agent-flame">View on GitHub</a><button id="play">Play a request</button></footer>
+  <header>
+    <h1>Agent Flame</h1>
+    <div class="tools">
+      <button id="size" aria-pressed="false" title="Preview at icon size">46 px</button>
+      <button id="theme" aria-label="Switch to light mode"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    </div>
+  </header>
+  <section>
+    <div class="stage"><div id="fire"></div></div>
+    <div aria-live="polite" aria-atomic="true"><h2>Idle</h2><p>Waiting for a request.</p></div>
+  </section>
+  <div id="gallery">
+    <div id="states" role="group" aria-label="Choose a flame"></div>
+    <footer>
+      <a href="https://github.com/jaytahir/agent-flame" target="_blank" rel="noopener">View on GitHub</a>
+      <button id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2Q3 0 5 1L15 7Q16 8 15 9L5 15Q3 16 3 14Z"/></svg><span>Play all</span></button>
+    </footer>
+  </div>
 </main>
 <script type="module">
   import {mountFlame, states} from "./index.mjs";
-  const flame = mountFlame(document.querySelector("#fire"));
-  const hints = {
-    idle:"The assistant is nearby.", ready:"The conversation is open.",
-    typing:"You’re writing a request.", thinking:"The assistant is preparing a reply.",
-    approval:"The assistant needs your permission to continue.", acting:"The approved action is running.",
-    success:"Your request is complete.", error:"The request failed. You can try again."
+  import {createRenderer, profiles} from "./motion.mjs";
+
+  const forms = {
+    idle:     ["Waiting for a request.",1.54,"#ff8538"],
+    ready:    ["The assistant is listening.",2.08,"#ff8a35"],
+    typing:   ["You’re writing a request.",.7,"#ff9245"],
+    thinking: ["Preparing a reply.",1.95,"#448dff"],
+    acting:   ["Carrying out your request.",1.45,"#48baff"],
+    approval: ["Waiting for your approval.",2.08,"#ffa42a"],
+    success:  ["Your request is complete.",.11,"#ffcb39"],
+    error:    ["Something went wrong. Try again.",5.1,"#ff4a32"]
   };
+  const root = document.documentElement;
+  const fire = document.querySelector("#fire");
+  const flame = mountFlame(fire);
   const controls = document.querySelector("#states");
   const play = document.querySelector("#play");
-  let timer;
+  const playIcon = play.querySelector("path");
+  const triangle = playIcon.getAttribute("d");
+  let timer, current = 0;
   function stop() {
-    clearTimeout(timer);
+    clearInterval(timer);
     timer = undefined;
-    play.textContent = "Play a request";
+    play.querySelector("span").textContent = "Play all";
+    playIcon.setAttribute("d",triangle);
   }
-  function show(state) {
+  function show(index) {
+    current = (index + states.length) % states.length;
+    const state = states[current];
+    const [hint,,tint] = forms[state];
     flame.setState(state);
-    for (const button of controls.children) {
-      const selected = state === button.value;
-      button.setAttribute("aria-pressed", selected);
-      if (selected) document.querySelector("h2").textContent = button.textContent;
-    }
-    document.querySelector("p").textContent = hints[state];
+    root.style.setProperty("--tint",tint);
+    for (const button of controls.children) button.setAttribute("aria-pressed",state===button.value);
+    document.querySelector("h2").textContent = controls.children[current].textContent;
+    document.querySelector("p").textContent = hint;
   }
-  for (const state of states) {
+  // One animated volume. The eight controls are stills from the same renderer.
+  const drawThumbnail = createRenderer(112);
+  states.forEach((state,index) => {
     const button = document.createElement("button");
     button.value = state;
-    button.textContent = state[0].toUpperCase() + state.slice(1);
-    button.onclick = () => { stop(); show(state); };
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden","true");
+    canvas.width = canvas.height = 112;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const frame = ctx.createImageData(112,112);
+      drawThumbnail(frame.data,profiles[state],forms[state][1]);
+      ctx.putImageData(frame,0,0);
+    }
+    button.append(canvas,state[0].toUpperCase()+state.slice(1));
+    button.onclick = () => { stop(); show(index); };
     controls.append(button);
-  }
+  });
+  document.addEventListener("keydown",event => {
+    if (event.metaKey || event.altKey || event.ctrlKey || !["ArrowRight","ArrowLeft"].includes(event.key)) return;
+    event.preventDefault();
+    stop();
+    show(current + (event.key === "ArrowRight" ? 1 : -1));
+    controls.children[current].focus();
+  });
   play.onclick = () => {
     if (timer) return stop();
-    const sequence = ["ready","typing","thinking","approval","acting","success","idle"];
-    play.textContent = "Stop demo";
+    play.querySelector("span").textContent = "Stop";
+    playIcon.setAttribute("d","M2 2h12v12H2z");
+    const first = current;
     function next() {
-      show(sequence.shift());
-      if (!sequence.length) return stop();
-      timer = setTimeout(next, 1850);
+      show(current+1);
+      if (current === first) stop();
     }
+    timer = setInterval(next,2600);
     next();
   };
   const sizeButton = document.querySelector("#size");
-  sizeButton.onclick = () => {
-    sizeButton.setAttribute("aria-pressed", document.querySelector("#fire").classList.toggle("icon"));
-  };
+  sizeButton.onclick = () => sizeButton.setAttribute("aria-pressed",fire.classList.toggle("icon"));
   const theme = document.querySelector("#theme");
-  theme.onclick = () => {
-    const root = document.documentElement;
-    const dark = root.style.colorScheme ? root.style.colorScheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.style.colorScheme = dark ? "light" : "dark";
-    theme.textContent = dark ? "Dark" : "Light";
-  };
-  show("idle");
+  function setTheme(dark) {
+    root.style.colorScheme = dark ? "dark" : "light";
+    theme.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    theme.firstElementChild.innerHTML = dark ?
+      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>' :
+      '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/>';
+  }
+  theme.onclick = () => setTheme(root.style.colorScheme === "light");
+  setTheme(true);
+  show(0);
 </script>
 </html>
