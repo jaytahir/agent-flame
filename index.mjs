@@ -1,111 +1,95 @@
-import { frame, profiles } from "./motion.mjs";
+import { createRenderer, profiles } from "./motion.mjs";
 
 export const states = Object.freeze(Object.keys(profiles));
-let serial = 0;
 
-function mix(a, b, f) {
-  if (a === b || f >= 1) return b;
-  if (typeof a === "number") return a + (b - a) * f;
-  const channel = (color, i) => parseInt(color.slice(i, i + 2), 16);
-  return "#" + [1, 3, 5].map(i =>
-    Math.round(mix(channel(a, i), channel(b, i), f)).toString(16).padStart(2, "0")
-  ).join("");
-}
-
-function drawFlame(host) {
-  const add = (parent, name, attrs = {}) => {
-    const el = document.createElementNS("http://www.w3.org/2000/svg", name);
-    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-    parent.appendChild(el);
-    return el;
-  };
-  const svg = add(host, "svg", {viewBox:"0 0 48 48", width:"100%", height:"100%",
-    "aria-hidden":"true", focusable:"false", display:"block"});
-  const id = "agent-flame-" + ++serial;
-  const defs = add(svg, "defs");
-  const outer = add(defs, "linearGradient", {id, x2:0, y2:1});
-  const tip = add(outer, "stop", {offset:0});
-  const mid = add(outer, "stop", {offset:.62});
-  const base = add(outer, "stop", {offset:1, "stop-color":"#ffcc37"});
-  const veil = add(defs, "linearGradient", {id:id+"-veil", x2:0, y2:1});
-  add(veil, "stop", {offset:.6, "stop-color":"#33baff", "stop-opacity":0});
-  add(veil, "stop", {offset:1, "stop-color":"#286dff"});
-  const body = add(svg, "g");
-  const skin = add(body, "path", {fill:"url(#"+id+")"});
-  const edge = add(body, "use", {href:"#"+id+"-shape", fill:"url(#"+id+"-veil)"});
-  // A separate contour lets the veil have an independent fill.
-  const shape = add(defs, "path", {id:id+"-shape"});
-  const core = add(body, "path");
-  const light = add(body, "path", {fill:"#fffde3"});
-  const motes = [0,1,2].map(() => add(body, "circle"));
-  function paint(profile, t, burst) {
-    const f = frame(profile, t, burst);
-    body.setAttribute("transform", f.transform);
-    skin.setAttribute("d", f.outer);
-    shape.setAttribute("d", f.outer);
-    tip.setAttribute("stop-color", profile[6]);
-    mid.setAttribute("stop-color", profile[7]);
-    base.setAttribute("stop-color", profile[8]);
-    edge.setAttribute("opacity", f.veil);
-    core.setAttribute("d", f.inner);
-    core.setAttribute("fill", profile[8]);
-    light.setAttribute("d", f.light);
-    f.motes.forEach(([cx,cy,r,opacity], i) => {
-      const dot = motes[i];
-      dot.setAttribute("fill", profile[7]);
-      dot.setAttribute("cx", cx);
-      dot.setAttribute("cy", cy);
-      dot.setAttribute("r", r);
-      dot.setAttribute("opacity", opacity);
-    });
-  }
-  return {svg, paint};
-}
-
-/** Mount a decorative indicator. Pair it with a text label in the host UI. */
+/** Mount a decorative flame. Give the parent control an accessible label. */
 export function mountFlame(host, initial = "idle") {
   if (!states.includes(initial)) throw new RangeError("Unknown flame state");
-  const {svg, paint} = drawFlame(host);
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.cssText = "display:block;width:100%;height:100%;pointer-events:none";
+  const ctx = canvas.getContext("2d", {alpha:true});
+  if (!ctx) {
+    // No canvas support. Leave the host's static fallback in place.
+    return { setState(next) {
+      if (!states.includes(next)) throw new RangeError("Unknown flame state");
+    }, destroy() {} };
+  }
+  host.appendChild(canvas);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let state = initial, current = profiles[state], from = current;
-  let phase = 0, previous = 0, changed = -Infinity, raf = 0;
-  let visible = true, disposed = false;
+  let current = profiles[initial], from = current, state = initial;
+  let visible = true, disposed = false, previous, phase = 0, raf = 0;
+  let changed = -Infinity, startBurst = 0, burst = 0;
+  let frame, draw, size = 0, limit = 256, costly = 0;
+
+  function resize() {
+    // Give small icons a supersampled silhouette even on standard displays.
+    const width = host.clientWidth;
+    const next = width ? Math.min(limit, Math.ceil(width*Math.max(2,window.devicePixelRatio || 1))) : 0;
+    if (next === size) return;
+    size = next;
+    if (!size) return;
+    canvas.width = canvas.height = size;
+    frame = ctx.createImageData(size, size);
+    draw = createRenderer(size);
+  }
+
+  function paint(elapsed = 0) {
+    draw(frame.data, current, phase, burst, elapsed ? Math.exp(-elapsed/21) : 0);
+    ctx.putImageData(frame, 0, 0);
+  }
 
   function tick(now) {
-    const elapsed = now - previous;
-    if (elapsed >= 1000/30 - 1 || !previous) {
-      if (previous) phase += Math.min(elapsed, 75) * .001 * current[2];
+    if (disposed || !visible || document.hidden || !size || reduced.matches) return;
+    const elapsed = previous === undefined ? 0 : now - previous;
+    if (elapsed >= 14 || previous === undefined) {
+      phase += Math.min(elapsed, 50) * .001 * current[2];
       previous = now;
       const age = Math.max(0, now - changed);
-      const amount = 1 - Math.max(0, 1 - age/370) ** 3;
-      current = amount === 1 ? profiles[state] : from.map((v,i) => mix(v, profiles[state][i], amount));
-      const burst = state === "ready" || state === "success" || state === "acting"
-        ? Math.sin(Math.PI * Math.min(1, age/480)) : 0;
-      paint(current, phase, burst);
+      const progress = Math.min(1, age/425);
+      const blend = progress*progress*(3-2*progress);
+      current = progress === 1 ? profiles[state] :
+        from.map((v,i) => v + (profiles[state][i]-v)*blend);
+      const lift = state === "ready" || state === "success" || state === "acting";
+      burst = startBurst*(1-blend) + (lift ? Math.sin(Math.PI*progress) : 0);
+      const begin = performance.now();
+      paint(elapsed);
+      // Trade resolution for frame time on slower devices.
+      if (size > 64 && performance.now()-begin > 5) {
+        if (++costly >= 6) {
+          limit = Math.max(64, Math.floor(size*.78));
+          costly = 0;
+          resize();
+          paint();
+        }
+      } else costly = Math.max(0, costly-1);
     }
     raf = requestAnimationFrame(tick);
   }
 
   function sync() {
     cancelAnimationFrame(raf);
-    previous = 0;
-    if (disposed) return;
-    if (reduced.matches || document.hidden || !visible) {
+    previous = undefined;
+    if (disposed || document.hidden || !visible) return;
+    resize();
+    if (!size) return;
+    if (reduced.matches) {
       current = profiles[state];
       changed = -Infinity;
-      paint(current, 0, 0);
-    } else {
-      tick(performance.now());
-    }
+      burst = phase = 0;
+      paint();
+    } else tick(performance.now());
   }
-  const observer = typeof IntersectionObserver === "undefined" ? null :
+  const intersection = typeof IntersectionObserver === "undefined" ? null :
     new IntersectionObserver(([entry]) => {
       if (entry && visible !== entry.isIntersecting) {
         visible = entry.isIntersecting;
         sync();
       }
     });
-  observer?.observe(svg);
+  const dimensions = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
+  intersection?.observe(host);
+  dimensions?.observe(host);
   reduced.addEventListener("change", sync);
   document.addEventListener("visibilitychange", sync);
   sync();
@@ -115,16 +99,18 @@ export function mountFlame(host, initial = "idle") {
       if (disposed || state === next) return;
       from = current;
       state = next;
+      startBurst = burst;
       changed = performance.now();
-      if (reduced.matches || document.hidden || !visible) sync();
+      if (reduced.matches) sync();
     },
     destroy() {
       disposed = true;
       cancelAnimationFrame(raf);
-      observer?.disconnect();
+      intersection?.disconnect();
+      dimensions?.disconnect();
       reduced.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
-      svg.remove();
+      canvas.remove();
     },
   };
 }

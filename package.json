@@ -1,7 +1,7 @@
 {
   "name": "@jaytahir/agent-flame",
-  "version": "0.1.0",
-  "description": "A faceless SVG activity indicator for AI agents",
+  "version": "0.2.0",
+  "description": "A faceless volumetric activity indicator for AI agents",
   "type": "module",
   "license": "MIT",
   "repository": "github:jaytahir/agent-flame",

@@ -2,7 +2,7 @@
 
 A small, faceless way to show what an AI assistant is doing. The flame holds its ground as its shape, color and rhythm change. A user can tell when a request needs their attention or when it’s safe to look away.
 
-![Eight flames from idle through error](states.svg)
+![Eight flames from idle through error](states.webp)
 
 ## Try it
 
@@ -10,7 +10,7 @@ Clone this repository. From its directory, run `python3 -m http.server 8000 --bi
 
 ## Add it to a page
 
-Copy `index.mjs` and `motion.mjs` together into your project. Include `index.d.mts` for TypeScript. The renderer uses native SVG and has no runtime dependencies.
+Copy `index.mjs` and `motion.mjs` together into your project. Include `index.d.mts` for TypeScript. The renderer uses a transparent canvas and has no runtime dependencies.
 
 ```html
 <span id="flame" style="display:inline-block;width:46px;height:46px"></span>
@@ -41,17 +41,19 @@ Copy `index.mjs` and `motion.mjs` together into your project. Include `index.d.m
 | `typing` | User is composing | A more pronounced lean |
 | `thinking` | Waiting for a reply | Narrow blue flame |
 | `acting` | An approved action is running | Wide blue flame with a bright center |
-| `approval` | Waiting for the user to decide | Steady amber, no sparks |
+| `approval` | Waiting for the user to decide | Steady amber |
 | `success` | A reply or result arrived | Gold flare |
 | `error` | A request failed | Short red ember |
 
 The caller controls every state. Show approval until the user chooses, and switch to success only after a response. Return to ready or idle when the feedback has served its purpose. Unknown states throw a `RangeError`. The exported `states` array lists the supported values.
 
-The SVG is decorative. Always provide a visible label for important status updates and an accessible name for any button. The renderer respects Reduce Motion and pauses when hidden or outside the viewport. Call `destroy()` on unmount to release listeners and remove the SVG.
+The canvas is decorative. Always provide a visible label for important status updates and an accessible name for any button. The renderer respects Reduce Motion and pauses when hidden or outside the viewport. Call `destroy()` on unmount to release listeners and remove the canvas. Give the host an explicit width and height. For browsers without canvas support, a CSS fallback on the empty host can show a static icon.
 
 ## How the motion works
 
-An upward wave bends three layers of Bézier curves. The tips trail the wider part of the flame, and the base stays anchored. Transitions start from the current shape, even if the state changes mid-animation. The renderer targets 30 frames per second.
+Each pixel collects light from 16 depth samples in a moving 3D volume. A shared field of turbulent noise rises through three plumes of fuel. Thin folds glow orange, overlapping folds build toward white, and a short exposure smooths out fast details. This is a small procedural renderer designed for icons. It models the appearance of fire without solving combustion chemistry.
+
+The renderer aims for 60 frames per second on a 60 Hz display. It reuses buffers and scales down the internal resolution if drawing becomes expensive. Its first priority is keeping motion continuous when the state changes.
 
 The shape draws on [NASA’s observations of buoyancy](https://www.nasa.gov/image-article/candle-flame-1g-vs-microgravity/). The palette draws on [the chemistry of blue and yellow flame regions](https://inchemistry.acs.org/atomic-news/shining-light-on-candles.html). Color also depends on fuel and oxygen. The colors here communicate activity and carry no temperature units.
 

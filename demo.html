@@ -1,20 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="color-scheme:dark">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Flame</title>
 <style>
-  :root { color-scheme: light dark; --ink: light-dark(#242321,#f7f6f3); --paper: light-dark(#fbfaf7,#171715);
+  :root { color-scheme: light dark; --ink: light-dark(#242321,#f7f6f3); --paper: light-dark(#fbfaf7,#101012);
     --line: light-dark(#dedcd7,#393835); --dim: light-dark(#66655e,#b7b5ad); }
   * { box-sizing:border-box }
   body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--paper); color:var(--ink) }
   main { width:min(640px,92%); margin:auto; min-height:100svh; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; padding:24px 0; gap:24px }
+    align-items:center; justify-content:center; padding:24px 0; gap:18px }
   header,footer { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center }
   h1 { font-size:19px; margin:0; font-weight:600; letter-spacing:-.04em }
   h2 { font-size:clamp(28px,5vw,40px); line-height:1.15; letter-spacing:-.05em; margin:0; font-weight:550 }
-  #fire { width:clamp(106px,22vh,185px); aspect-ratio:1; margin-top:3vh }
-  section { text-align:center; min-height:114px }
+  #fire { width:100%; height:100% }
+  .stage { width:clamp(136px,32svh,270px); aspect-ratio:1; display:grid; place-items:center }
+  #fire.icon { width:46px; height:46px }
+  .options { display:flex; gap:6px }
+  .options button { font-size:13px; border-radius:24px; min-height:42px }
+  section { text-align:center; min-height:86px }
   p { margin:9px 0 0; color:var(--dim); text-wrap:balance }
   #states { width:100%; display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
   button { font:inherit; border-radius:12px; border:1px solid var(--line); background:transparent; color:inherit;
@@ -26,8 +30,8 @@
   @media(max-width:475px) { #states { grid-template-columns:repeat(2,1fr) } }
 </style>
 <main>
-  <header><h1>Agent Flame</h1><button id="theme">Switch theme</button></header>
-  <div id="fire"></div>
+  <header><h1>Agent Flame</h1><div class="options"><button id="size" aria-pressed="false">46 px</button><button id="theme">Light</button></div></header>
+  <div class="stage"><div id="fire"></div></div>
   <section aria-live="polite" aria-atomic="true"><h2>Idle</h2><p>The assistant is nearby.</p></section>
   <div id="states" role="group" aria-label="Agent state"></div>
   <footer><a href="https://github.com/jaytahir/agent-flame">View on GitHub</a><button id="play">Play a request</button></footer>
@@ -76,11 +80,16 @@
     }
     next();
   };
+  const sizeButton = document.querySelector("#size");
+  sizeButton.onclick = () => {
+    sizeButton.setAttribute("aria-pressed", document.querySelector("#fire").classList.toggle("icon"));
+  };
   const theme = document.querySelector("#theme");
   theme.onclick = () => {
     const root = document.documentElement;
     const dark = root.style.colorScheme ? root.style.colorScheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     root.style.colorScheme = dark ? "light" : "dark";
+    theme.textContent = dark ? "Dark" : "Light";
   };
   show("idle");
 </script>
